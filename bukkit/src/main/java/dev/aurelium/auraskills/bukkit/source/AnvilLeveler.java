@@ -11,6 +11,7 @@ import dev.aurelium.auraskills.bukkit.util.VersionUtils;
 import dev.aurelium.auraskills.common.source.SourceTypes;
 import dev.aurelium.auraskills.common.user.User;
 import dev.aurelium.auraskills.common.util.text.TextUtil;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -29,7 +30,7 @@ public class AnvilLeveler extends SourceLeveler {
         super(plugin, SourceTypes.ANVIL);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onAnvilCombine(InventoryClickEvent event) {
         if (disabled()) return;
         Inventory inventory = event.getClickedInventory();
@@ -63,21 +64,51 @@ public class AnvilLeveler extends SourceLeveler {
         if (failsChecks(event, player, location, skill)) return;
 
         AnvilInventory anvil = (AnvilInventory) inventory;
-        double multiplier = getRepairCostMultiplier(source, anvil, skill, event);
+        int repairCost = getRepairCost(anvil, event);
+        int maxRepairCost = getMaximumRepairCost(anvil, event);
+        if (!canAffordRepair(player.getGameMode(), player.getLevel(), repairCost, maxRepairCost)) {
+            return;
+        }
+
+        double multiplier = getRepairCostMultiplier(source, repairCost, skill);
 
         plugin.getLevelManager().addXp(user, skill, source, multiplier * source.getXp());
     }
 
+    static boolean canAffordRepair(GameMode gameMode, int playerLevel, int repairCost, int maxRepairCost) {
+        if (repairCost <= 0) {
+            return false;
+        }
+        if (gameMode == GameMode.CREATIVE) {
+            return true;
+        }
+        if (maxRepairCost > 0 && repairCost >= maxRepairCost) {
+            return false;
+        }
+        return playerLevel >= repairCost;
+    }
+
     @SuppressWarnings("removal")
-    private double getRepairCostMultiplier(AnvilXpSource source, AnvilInventory anvil, Skill skill, InventoryClickEvent event) {
-        int repairCost = 1;
+    private int getRepairCost(AnvilInventory anvil, InventoryClickEvent event) {
         if (VersionUtils.isAtLeastVersion(21, 1)) {
             if (event.getView() instanceof AnvilView view) {
-                repairCost = view.getRepairCost();
+                return view.getRepairCost();
             }
-        } else {
-            repairCost = anvil.getRepairCost();
         }
+        return anvil.getRepairCost();
+    }
+
+    @SuppressWarnings("removal")
+    private int getMaximumRepairCost(AnvilInventory anvil, InventoryClickEvent event) {
+        if (VersionUtils.isAtLeastVersion(21, 1)) {
+            if (event.getView() instanceof AnvilView view) {
+                return view.getMaximumRepairCost();
+            }
+        }
+        return anvil.getMaximumRepairCost();
+    }
+
+    private double getRepairCostMultiplier(AnvilXpSource source, int repairCost, Skill skill) {
         // Get the repair cost multiplier from placeholder
         double multiplier = 1;
         String multiplierString = source.getMultiplier();
