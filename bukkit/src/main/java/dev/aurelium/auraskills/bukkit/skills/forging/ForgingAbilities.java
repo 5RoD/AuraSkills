@@ -6,6 +6,7 @@ import dev.aurelium.auraskills.api.skill.Skill;
 import dev.aurelium.auraskills.bukkit.AuraSkills;
 import dev.aurelium.auraskills.bukkit.ability.BukkitAbilityImpl;
 import dev.aurelium.auraskills.bukkit.source.GrindstoneLeveler;
+import dev.aurelium.auraskills.bukkit.source.SourceLeveler;
 import dev.aurelium.auraskills.bukkit.user.BukkitUser;
 import dev.aurelium.auraskills.bukkit.util.CompatUtil;
 import dev.aurelium.auraskills.bukkit.util.EnchantmentValue;
@@ -40,7 +41,7 @@ public class ForgingAbilities extends BukkitAbilityImpl {
     }
 
     @SuppressWarnings("deprecation")
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void disenchanter(InventoryClickEvent event) {
         var ability = Abilities.DISENCHANTER;
 
@@ -57,24 +58,10 @@ public class ForgingAbilities extends BukkitAbilityImpl {
         Inventory inventory = event.getClickedInventory();
         if (inventory == null) return;
 
-        ClickType click = event.getClick();
-        // Only allow right and left clicks if inventory full
-        if (click != ClickType.LEFT && click != ClickType.RIGHT && ItemUtils.isInventoryFull(player)) return;
-        if (event.getResult() != Event.Result.ALLOW) return; // Make sure the click was successful
-
-        InventoryAction action = event.getAction();
-        // Only give if item was picked up
-        if (action != InventoryAction.PICKUP_ALL && action != InventoryAction.MOVE_TO_OTHER_INVENTORY
-                && action != InventoryAction.PICKUP_HALF && action != InventoryAction.DROP_ALL_SLOT
-                && action != InventoryAction.DROP_ONE_SLOT && action != InventoryAction.HOTBAR_SWAP) {
+        if (SourceLeveler.failsResultSlotClickChecks(event)) {
             return;
         }
-        if (player.getItemOnCursor().getType() != Material.AIR) {
-            if (action == InventoryAction.DROP_ALL_SLOT || action == InventoryAction.DROP_ONE_SLOT) {
-                return;
-            }
-        }
-        if (event.getClickedInventory().getType() != InventoryType.GRINDSTONE) {
+        if (inventory.getType() != InventoryType.GRINDSTONE) {
             return;
         }
 
@@ -111,6 +98,7 @@ public class ForgingAbilities extends BukkitAbilityImpl {
             }
             int average = (sum + (int) Math.ceil(((double) sum) / 2)) / 2; // Get the average experience that would drop
             int added = (int) Math.round(average * (getValue(ability, user) / 100));
+            if (added <= 0) return;
             World world = location.getWorld();
             if (world != null) {
                 world.spawn(location, ExperienceOrb.class).setExperience(added);
