@@ -44,7 +44,23 @@ public abstract class User {
 
     protected final UUID uuid;
 
+    private static final class PowerSnapshot {
+        final int skillEpoch;
+        final long levelVersion;
+        final int power;
+        final int enabledCount;
+
+        PowerSnapshot(int skillEpoch, long levelVersion, int power, int enabledCount) {
+            this.skillEpoch = skillEpoch;
+            this.levelVersion = levelVersion;
+            this.power = power;
+            this.enabledCount = enabledCount;
+        }
+    }
+
     private final Map<Skill, Integer> skillLevels;
+    private final java.util.concurrent.atomic.AtomicLong skillLevelVersion = new java.util.concurrent.atomic.AtomicLong(1L);
+    private volatile PowerSnapshot cachedPowerSnapshot;
     private final Map<Skill, Double> skillXp;
 
     private final UserStats userStats;
@@ -140,21 +156,38 @@ public abstract class User {
         return numEnabled > 0 ? sum / numEnabled : 0.0;
     }
 
-    public double getSkillAverage() {
+    private PowerSnapshot computeOrGetPowerSnapshot() {
+        // Model #54D: capture (epoch, levelVersion) strictly BEFORE summing skillLevels!
+        int epoch = dev.aurelium.auraskills.common.skill.SkillManager.getSkillEnabledEpoch();
+        long ver = skillLevelVersion.get();
+        PowerSnapshot snap = cachedPowerSnapshot;
+        if (snap != null && snap.skillEpoch == epoch && snap.levelVersion == ver) {
+            return snap;
+        }
         int sum = 0;
         int numEnabled = 0;
-        // Only add enabled skills
         for (Map.Entry<Skill, Integer> entry : skillLevels.entrySet()) {
             if (entry.getKey().isEnabled()) {
                 sum += entry.getValue();
                 numEnabled++;
             }
         }
-        return sum / (double) numEnabled;
+        PowerSnapshot fresh = new PowerSnapshot(epoch, ver, sum, numEnabled);
+        if (dev.aurelium.auraskills.common.skill.SkillManager.getSkillEnabledEpoch() == epoch
+                && skillLevelVersion.get() == ver) {
+            cachedPowerSnapshot = fresh;
+        }
+        return fresh;
+    }
+
+    public double getSkillAverage() {
+        PowerSnapshot snap = computeOrGetPowerSnapshot();
+        return snap.power / (double) snap.enabledCount;
     }
 
     public void setSkillLevel(Skill skill, int level) {
         skillLevels.put(skill, level);
+        skillLevelVersion.incrementAndGet();
         if (level > plugin.config().getStartLevel()) { // Mark as modified
             blank = false;
         }
@@ -346,13 +379,7 @@ public abstract class User {
     }
 
     public int getPowerLevel() {
-        int power = 0;
-        for (Map.Entry<Skill, Integer> entry : skillLevels.entrySet()) {
-            if (entry.getKey().isEnabled()) {
-                power += entry.getValue();
-            }
-        }
-        return power;
+        return computeOrGetPowerSnapshot().power;
     }
 
     public Map<String, Object> getMetadata() {
@@ -531,8 +558,10 @@ public abstract class User {
     }
 
     public void applyState(UserState state) {
+        this.skillLevelVersion.incrementAndGet();
         this.skillLevels.clear();
         this.skillLevels.putAll(state.skillLevels());
+        this.skillLevelVersion.incrementAndGet();
 
         this.skillXp.clear();
         this.skillXp.putAll(state.skillXp());

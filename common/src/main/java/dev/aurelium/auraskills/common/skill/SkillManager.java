@@ -20,11 +20,15 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class SkillManager {
 
+    private static final AtomicInteger SKILL_ENABLED_EPOCH = new AtomicInteger(1);
+
     private final AuraSkillsPlugin plugin;
     private final Map<Skill, LoadedSkill> skillMap;
+    private final ConcurrentHashMap<Skill, Boolean> enabledSkillCache = new ConcurrentHashMap<>();
     private final Map<SourceTag, List<XpSource>> sourceTagMap;
     private final SkillSupplier supplier;
     private final Set<File> contentDirectories;
@@ -43,12 +47,24 @@ public class SkillManager {
         return supplier;
     }
 
+    public static int getSkillEnabledEpoch() {
+        return SKILL_ENABLED_EPOCH.get();
+    }
+
+    public boolean isSkillEnabledFast(Skill skill) {
+        return Boolean.TRUE.equals(enabledSkillCache.get(skill));
+    }
+
     public void register(Skill skill, LoadedSkill loadedSkill) {
         skillMap.put(skill, loadedSkill);
+        enabledSkillCache.put(skill, loadedSkill.options().enabled());
+        SKILL_ENABLED_EPOCH.incrementAndGet();
     }
 
     public void unregisterAll() {
         skillMap.clear();
+        enabledSkillCache.clear();
+        SKILL_ENABLED_EPOCH.incrementAndGet();
     }
 
     @NotNull

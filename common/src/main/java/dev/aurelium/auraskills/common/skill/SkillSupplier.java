@@ -30,10 +30,7 @@ public class SkillSupplier extends OptionSupplier<Skill> implements SkillProvide
 
     @Override
     public boolean isEnabled(Skill skill) {
-        if (!skillManager.isLoaded(skill)) {
-            return false;
-        }
-        return get(skill).options().enabled();
+        return skillManager.isSkillEnabledFast(skill);
     }
 
     @Override
