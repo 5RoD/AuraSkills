@@ -18,6 +18,8 @@ import java.util.UUID;
 
 public class JumpingLeveler extends SourceLeveler {
 
+    private static final Set<String> JUMP_EFFECTS = Set.of("jump", "jump_boost");
+
     private final Set<UUID> prevPlayersOnGround = Sets.newConcurrentHashSet();
 
     public JumpingLeveler(AuraSkills plugin) {
@@ -29,33 +31,36 @@ public class JumpingLeveler extends SourceLeveler {
     public void onJump(PlayerMoveEvent event) {
         if (disabled()) return;
         Player player = event.getPlayer();
+        boolean onGround = player.isOnGround();
+        UUID uuid = player.getUniqueId();
 
-        handleJump(player, event);
+        if (!onGround && prevPlayersOnGround.contains(uuid)) {
+            handleJump(player, event);
+        }
 
-        if (player.isOnGround()) {
-            prevPlayersOnGround.add(player.getUniqueId());
-        } else {
-            prevPlayersOnGround.remove(player.getUniqueId());
+        if (onGround) {
+            prevPlayersOnGround.add(uuid);
+        } else if (!prevPlayersOnGround.isEmpty()) {
+            prevPlayersOnGround.remove(uuid);
         }
     }
 
     @SuppressWarnings("deprecation")
     private void handleJump(Player player, PlayerMoveEvent event) {
-        if (player.getVelocity().getY() <= 0) {
+        double velY = player.getVelocity().getY();
+        if (velY <= 0) {
             return;
         }
 
         double jumpVelocity = 0.42F;
-        if (CompatUtil.hasEffect(player, Set.of("jump", "jump_boost"))) {
-            PotionEffect effect = CompatUtil.getEffect(player, Set.of("jump", "jump_boost"));
-            if (effect != null) {
-                jumpVelocity += ((float) (effect.getAmplifier() + 1) * 0.1F);
-            }
+        PotionEffect effect = CompatUtil.getEffect(player, JUMP_EFFECTS);
+        if (effect != null) {
+            jumpVelocity += ((float) (effect.getAmplifier() + 1) * 0.1F);
         }
-        if (player.getLocation().getBlock().getType() == Material.LADDER || !prevPlayersOnGround.contains(player.getUniqueId())) {
+        if (Double.compare(velY, jumpVelocity) != 0) {
             return;
         }
-        if (player.isOnGround() || Double.compare(player.getVelocity().getY(), jumpVelocity) != 0) {
+        if (player.getLocation().getBlock().getType() == Material.LADDER) {
             return;
         }
         var skillSource = plugin.getSkillManager().getSingleSourceOfType(JumpingXpSource.class);
