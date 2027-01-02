@@ -73,6 +73,7 @@ public abstract class User {
     private final Map<String, Object> metadata;
     private List<KeyIntPair> unclaimedItems;
     private final Map<ActionBarType, Boolean> actionBarSettings;
+    private volatile int actionBarEnabledMask = ~0;
     private final Set<Skill> jobs;
     private long lastJobSelectTime;
     private final List<AntiAfkLog> sessionAntiAfkLogs;
@@ -480,11 +481,19 @@ public abstract class User {
     }
 
     public boolean isActionBarEnabled(ActionBarType type) {
-        return actionBarSettings.getOrDefault(type, true);
+        return (this.actionBarEnabledMask & (1 << type.ordinal())) != 0;
     }
 
     public void setActionBarSetting(ActionBarType type, boolean enabled) {
-        this.actionBarSettings.put(type, enabled);
+        synchronized (this.actionBarSettings) {
+            this.actionBarSettings.put(type, enabled);
+            int bit = 1 << type.ordinal();
+            if (enabled) {
+                this.actionBarEnabledMask |= bit;
+            } else {
+                this.actionBarEnabledMask &= ~bit;
+            }
+        }
     }
 
     public JobsBatchData getJobsBatchData() {
