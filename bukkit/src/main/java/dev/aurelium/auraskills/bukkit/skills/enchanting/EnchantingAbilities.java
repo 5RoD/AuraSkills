@@ -96,27 +96,40 @@ public class EnchantingAbilities extends BukkitAbilityImpl {
             public void run() {
                 if (isDisabled(ability)) return;
 
+                java.util.List<String> excludedEnchantments = null;
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    User user = plugin.getUser(player);
-
                     ItemStack item = player.getInventory().getItemInMainHand();
-                    if (!item.getEnchantments().isEmpty()) {
-                        if (failsChecks(player, ability)) continue;
+                    if (!item.getType().isAir() && item.hasItemMeta()) {
+                        var enchants = item.getEnchantments();
+                        if (!enchants.isEmpty()) {
+                            User user = plugin.getUser(player);
+                            if (failsChecks(player, ability)) continue;
 
-                        // Apply modifier
-                        double strengthPerType = getValue(ability, user);
-                        int enchantCount = 0;
-                        for (Enchantment enchantment : item.getEnchantments().keySet()) {
-                            if (ability.optionStringList("excluded_enchantments").contains(enchantment.getKey().getKey())) {
-                                continue;
+                            if (excludedEnchantments == null) {
+                                excludedEnchantments = ability.optionStringList("excluded_enchantments");
                             }
-                            enchantCount++;
+                            // Apply modifier
+                            double strengthPerType = getValue(ability, user);
+                            int enchantCount = 0;
+                            for (Enchantment enchantment : enchants.keySet()) {
+                                if (!excludedEnchantments.isEmpty() && excludedEnchantments.contains(enchantment.getKey().getKey())) {
+                                    continue;
+                                }
+                                enchantCount++;
+                            }
+                            if (enchantCount > 0) {
+                                double targetValue = strengthPerType * enchantCount;
+                                StatModifier existing = user.getStatModifier(modifierName);
+                                if (existing == null || existing.value() != targetValue) {
+                                    StatModifier modifier = new StatModifier(modifierName, Stats.STRENGTH, targetValue, Operation.ADD);
+                                    user.addStatModifier(modifier, false);
+                                }
+                            }
+                            continue;
                         }
-                        if (enchantCount > 0) {
-                            StatModifier modifier = new StatModifier(modifierName, Stats.STRENGTH, strengthPerType * enchantCount, Operation.ADD);
-                            user.addStatModifier(modifier, false);
-                        }
-                    } else {
+                    }
+                    User user = plugin.getUserManager().getUser(player.getUniqueId());
+                    if (user != null && !user.getStatModifiers().isEmpty()) {
                         user.removeStatModifier(modifierName);
                     }
                 }

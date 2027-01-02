@@ -43,7 +43,9 @@ public class TimerCountdown {
 
     private void countCooldown() {
         for (User user : plugin.getUserManager().getOnlineUsers()) {
-            for (ManaAbilityData data : user.getManaAbilityDataMap().values()) {
+            var dataMap = user.getManaAbilityDataMap();
+            if (dataMap.isEmpty()) continue;
+            for (ManaAbilityData data : dataMap.values()) {
                 int cooldown = data.getCooldown();
                 if (cooldown > period) {
                     data.setCooldown(cooldown - period);
@@ -59,7 +61,9 @@ public class TimerCountdown {
 
     private void countErrorTimer() {
         for (User user : plugin.getUserManager().getOnlineUsers()) {
-            for (ManaAbilityData data : user.getManaAbilityDataMap().values()) {
+            var dataMap = user.getManaAbilityDataMap();
+            if (dataMap.isEmpty()) continue;
+            for (ManaAbilityData data : dataMap.values()) {
                 int errorTimer = data.getErrorTimer();
                 if (errorTimer > 0) {
                     data.setErrorTimer(errorTimer - 1);

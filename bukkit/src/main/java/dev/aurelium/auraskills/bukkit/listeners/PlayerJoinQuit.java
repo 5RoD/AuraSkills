@@ -28,6 +28,7 @@ public class PlayerJoinQuit implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
+        plugin.getUserManager().invalidateOnlineUsersCache();
         Player player = event.getPlayer();
         if (plugin.getStorageProvider() instanceof SqlStorageProvider) { // Handles MySQL storage
             if (plugin.configBoolean(Option.SQL_ALWAYS_LOAD_ON_JOIN) || !plugin.getUserManager().hasUser(player.getUniqueId())) {
@@ -50,6 +51,7 @@ public class PlayerJoinQuit implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        plugin.getUserManager().invalidateOnlineUsersCache();
         Player player = event.getPlayer();
         // Don't save users with no profile to avoid data loss
         if (!plugin.getUserManager().hasUser(player.getUniqueId())) {

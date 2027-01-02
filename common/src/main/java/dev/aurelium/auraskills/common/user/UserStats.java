@@ -91,6 +91,10 @@ public class UserStats {
 
         double level = getTraitLevelFromStats(trait, 0.0);
 
+        if (traitModifiers.isEmpty() && statModifiers.isEmpty()) {
+            return level;
+        }
+
         List<AuraSkillsModifier<?>> modifiers = new ArrayList<>(traitModifiers.values());
         for (var statMod : statModifiers.values()) {
             if (statMod.stat() == null) continue;

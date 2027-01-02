@@ -319,25 +319,36 @@ public class AlchemyAbilities extends BukkitAbilityImpl {
                 if (isDisabled(ability)) return;
 
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    User user = plugin.getUser(player);
-
-                    if (!player.getActivePotionEffects().isEmpty()) {
+                    var effects = player.getActivePotionEffects();
+                    if (!effects.isEmpty()) {
+                        User user = plugin.getUser(player);
                         if (failsChecks(player, ability)) continue;
                         // Get unique active potion effects
-                        Set<PotionEffectType> uniqueTypesSet = new HashSet<>();
-                        for (PotionEffect potionEffect : player.getActivePotionEffects()) {
-                            uniqueTypesSet.add(potionEffect.getType());
+                        int uniqueTypes;
+                        if (effects.size() == 1) {
+                            uniqueTypes = 1;
+                        } else {
+                            Set<PotionEffectType> uniqueTypesSet = new HashSet<>(effects.size() * 2);
+                            for (PotionEffect potionEffect : effects) {
+                                uniqueTypesSet.add(potionEffect.getType());
+                            }
+                            uniqueTypes = uniqueTypesSet.size();
                         }
-                        int uniqueTypes = uniqueTypesSet.size();
                         // Apply modifier
                         double wisdomPerType = getValue(ability, user);
                         double modifierValue = wisdomPerType * uniqueTypes;
                         if (modifierValue > 0.0) {
-                            StatModifier modifier = new StatModifier("AbilityModifier-WiseEffect", Stats.WISDOM, modifierValue, Operation.ADD);
-                            user.addStatModifier(modifier, true);
+                            StatModifier existing = user.getStatModifier("AbilityModifier-WiseEffect");
+                            if (existing == null || existing.value() != modifierValue) {
+                                StatModifier modifier = new StatModifier("AbilityModifier-WiseEffect", Stats.WISDOM, modifierValue, Operation.ADD);
+                                user.addStatModifier(modifier, true);
+                            }
                         }
                     } else {
-                        user.removeStatModifier("AbilityModifier-WiseEffect", true);
+                        User user = plugin.getUserManager().getUser(player.getUniqueId());
+                        if (user != null && !user.getStatModifiers().isEmpty()) {
+                            user.removeStatModifier("AbilityModifier-WiseEffect", true);
+                        }
                     }
                 }
             }

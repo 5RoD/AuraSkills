@@ -17,9 +17,14 @@ public abstract class UserManager {
 
     private final AuraSkillsPlugin plugin;
     protected final Map<UUID, User> playerDataMap = new ConcurrentHashMap<>();
+    protected volatile long onlineUsersVersion;
 
     public UserManager(AuraSkillsPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    public void invalidateOnlineUsersCache() {
+        this.onlineUsersVersion++;
     }
 
     public abstract User instantiateUser(UUID uuid, PlayerRef ref);
@@ -32,10 +37,12 @@ public abstract class UserManager {
 
     public void addUser(User user) {
         playerDataMap.put(user.getUuid(), user);
+        this.onlineUsersVersion++;
     }
 
     public void removeUser(UUID uuid) {
         playerDataMap.remove(uuid);
+        this.onlineUsersVersion++;
     }
 
     public boolean hasUser(UUID uuid) {

@@ -18,6 +18,9 @@ import static dev.aurelium.auraskills.bukkit.ref.BukkitPlayerRef.wrap;
 public class BukkitUserManager extends UserManager {
 
     private final AuraSkills plugin;
+    private volatile List<User> cachedOnlineUsers = List.of();
+    private volatile long cachedOnlineUsersVersion = -1L;
+    private volatile int cachedOnlinePlayerCount = -1;
 
     public BukkitUserManager(AuraSkills plugin) {
         super(plugin);
@@ -41,14 +44,27 @@ public class BukkitUserManager extends UserManager {
 
     @Override
     public List<User> getOnlineUsers() {
-        List<User> online = new ArrayList<>();
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        var onlinePlayers = Bukkit.getOnlinePlayers();
+        int playerCount = onlinePlayers.size();
+        if (playerCount == 0) {
+            return List.of();
+        }
+        long ver = this.onlineUsersVersion;
+        if (ver == this.cachedOnlineUsersVersion && playerCount == this.cachedOnlinePlayerCount) {
+            return this.cachedOnlineUsers;
+        }
+        List<User> online = new ArrayList<>(playerCount);
+        for (Player player : onlinePlayers) {
             User user = playerDataMap.get(player.getUniqueId());
             if (user != null) {
                 online.add(user);
             }
         }
-        return online;
+        List<User> snapshot = java.util.Collections.unmodifiableList(online);
+        this.cachedOnlineUsers = snapshot;
+        this.cachedOnlinePlayerCount = playerCount;
+        this.cachedOnlineUsersVersion = ver;
+        return snapshot;
     }
 
 }

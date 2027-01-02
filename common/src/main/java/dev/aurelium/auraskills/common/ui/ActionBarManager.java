@@ -43,19 +43,18 @@ public abstract class ActionBarManager {
         var task = new TaskRunnable() {
             @Override
             public void run() {
-                if (!plugin.configBoolean(Option.ACTION_BAR_ENABLED)) {
+                if (timer.isEmpty() || !plugin.configBoolean(Option.ACTION_BAR_ENABLED)) {
                     return;
                 }
 
-                for (User user : plugin.getUserManager().getOnlineUsers()) {
-                    UUID uuid = user.getUuid();
-                    Integer time = timer.get(uuid);
-                    if (time != null) {
-                        if (time > 0) {
-                            timer.put(uuid, time - 1);
-                        }
-                    } else {
-                        timer.put(uuid, 0);
+                var it = timer.entrySet().iterator();
+                while (it.hasNext()) {
+                    var entry = it.next();
+                    int time = entry.getValue();
+                    if (time > 0) {
+                        entry.setValue(time - 1);
+                    } else if (!isGainingXp.contains(entry.getKey())) {
+                        it.remove();
                     }
                 }
             }
@@ -70,9 +69,11 @@ public abstract class ActionBarManager {
                 if (!plugin.configBoolean(Option.ACTION_BAR_IDLE) || !plugin.configBoolean(Option.ACTION_BAR_ENABLED)) {
                     return;
                 }
+                boolean formatLast = plugin.configBoolean(Option.ACTION_BAR_FORMAT_LAST);
+                boolean hasPaused = !isPaused.isEmpty();
+                boolean hasGaining = !isGainingXp.isEmpty();
                 for (User user : plugin.getUserManager().getOnlineUsers()) {
-                    UUID uuid = user.getUuid();
-                    // Check player setting
+                    // Check player setting (1-cycle bitmask check)
                     if (!user.isActionBarEnabled(ActionBarType.IDLE)) {
                         continue;
                     }
@@ -81,14 +82,11 @@ public abstract class ActionBarManager {
                         continue;
                     }
 
-                    if (!currentAction.containsKey(uuid)) {
-                        currentAction.put(uuid, 0);
-                    }
-                    if (isGainingXp.contains(uuid) || isPaused.contains(uuid)) {
+                    UUID uuid = user.getUuid();
+                    if ((hasGaining && isGainingXp.contains(uuid)) || (hasPaused && isPaused.contains(uuid))) {
                         continue;
                     }
 
-                    boolean formatLast = plugin.configBoolean(Option.ACTION_BAR_FORMAT_LAST);
                     Locale locale = user.getLocale();
 
                     String base;

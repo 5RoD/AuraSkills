@@ -87,19 +87,30 @@ public class ChargedShot extends ManaAbilityProvider {
                     plugin.getAbilityManager().sendMessage(player, plugin.getMsg(ManaAbilityMessage.CHARGED_SHOT_DISABLE, locale));
                 }
                 abilityData.setData("toggle_cooldown", 8);
+                toggleCooldownUsers.add(user);
             }
         }
     }
+
+    private final java.util.Set<User> toggleCooldownUsers = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private void tickChargedShotCooldown() {
         var task = new TaskRunnable() {
             @Override
             public void run() {
-                for (User user : plugin.getUserManager().getOnlineUsers()) {
+                if (toggleCooldownUsers.isEmpty()) return;
+                var it = toggleCooldownUsers.iterator();
+                while (it.hasNext()) {
+                    User user = it.next();
                     AbilityData abilityData = user.getAbilityData(manaAbility);
                     int cooldown = abilityData.getInt("toggle_cooldown");
-                    if (cooldown != 0) {
+                    if (cooldown > 1) {
                         abilityData.setData("toggle_cooldown", cooldown - 1);
+                    } else {
+                        if (cooldown != 0) {
+                            abilityData.setData("toggle_cooldown", 0);
+                        }
+                        it.remove();
                     }
                 }
             }
